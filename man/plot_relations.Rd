@@ -4,14 +4,16 @@
 \alias{plot_relations}
 \title{Plotting ecological relations}
 \usage{
-plot_relations(eco_mat)
+plot_relations(Eco_list)
 }
 \arguments{
-\item{eco_mat}{A list, as exported by the function make_eco_mat. The matrix of all_models X all_models with each cell represents the ecological relation between the two strains.}
+\item{Eco_list}{A data frame returned by make_eco_list().}
 }
 \value{
-A plot of the number of pairs in each type of ecological relations from the eco_mat
+A frequency table of ecological relationships.
+A bar plot is generated as a side effect.
 }
 \description{
-To plot the number of pairs in each type of ecological relations as exported by the function make_eco_mat
+Plots the number of model pairs in each ecological relationship category
+as returned by make_eco_list().
 }

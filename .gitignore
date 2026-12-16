@@ -1,0 +1,6 @@
+.nfs*
+.Rhistory
+.RData
+.Rproj.user/
+Rplots.pdf
+*.Rcheck/

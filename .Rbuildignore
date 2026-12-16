@@ -1,0 +1,9 @@
+(^|/)\.nfs[^/]*$
+^\.gitignore$
+^CITATION\.cff$
+^LICENSE$
+^requirements\.yml$
+^\.Rhistory$
+^\.RData$
+^\.Rproj\.user$
+^Rplots\.pdf$

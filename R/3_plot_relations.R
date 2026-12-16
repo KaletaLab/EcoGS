@@ -1,25 +1,31 @@
 #' Plotting ecological relations
 #'
-#' To plot the number of pairs in each type of ecological relations as exported by the function make_eco_mat
+#' Plots the number of model pairs in each ecological relationship category
+#' as returned by make_eco_list().
 #'
-#' @param eco_mat A list, as exported by the function make_eco_mat. The matrix of all_models X all_models with each cell represents the ecological relation between the two strains.
-#' @return A plot of the number of pairs in each type of ecological relations from the eco_mat
+#' @param Eco_list A data frame returned by make_eco_list().
+#' @return A frequency table of ecological relationships.
+#'   A bar plot is generated as a side effect.
 #'
 #' @export
-#'
-plot_relations <- function(eco_mat){
-  freq <- table(unlist(eco_mat))/2
-  freq <- freq[names(freq) != "Alone"]
+plot_relations <- function(Eco_list){
+  freq <- table(Eco_list$Relation)
   freq <- sort(freq)
-  colors <- data.frame(relation = c("Uncertain", "Mutualism", "Neutralism",  "Competition",
-                                    "Commensalism",   "Antagonism",   "Amensalism"),
-                       col = c("black", "orange", "yellow", "pink", "blue", "red", "darkgreen"))
-  rownames(colors) <- colors$relation
-  colors <- colors[names(freq),]
-  myplot <- graphics::barplot(freq,
-          main = "Eco relations",
-          xlab = "Categories",
-          ylab = "Frequency",
-          col = colors$col)
+
+  colors <- c("Uncertain" = "black",
+              "Mutualism" = "orange",
+              "Neutralism" = "yellow",
+              "Competition" = "pink",
+              "Commensalism" = "blue",
+              "Antagonism" = "red",
+              "Amensalism" = "darkgreen",
+              "Obligatory symbiosis" = "purple")
+
+  graphics::barplot(freq,
+                    main = "Eco relations",
+                    xlab = "Categories",
+                    ylab = "Frequency",
+                    col = colors[names(freq)])
+
   return(freq)
 }

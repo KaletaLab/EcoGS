@@ -1,37 +1,38 @@
 Package: EcoGS
 Title: Ecological Analysis Using Genome-Scale Metabolic Models
-Version: 0.0.2
+Version: 2.0.0
 Authors@R: c(
+   person("Samer", "Kadib Alban", , "s.alban@phytomed.uni-kiel.de", role = c("aut"),
+           comment = c(ORCID = "0009-0001-9726-543X")),
    person("Georgios", "Marinos", , "g.marinos@iem.uni-kiel.de", role = c("aut"),
            comment = c(ORCID = "0000-0002-6443-7696")),
    person("Christoph", "Kaleta", , "c.kaleta@iem.uni-kiel.de", role = c("cre"),
-           comment = c(ORCID = "0000-0001-8004-9514")),
-   person("Samer", "Kadib Alban", , "s.kadibalban@iem.uni-kiel.de", role = c("aut"),
-           comment = c(ORCID = "0009-0001-9726-543X"))
+           comment = c(ORCID = "0000-0001-8004-9514"))
    )
-Description: Provides tools for simulating ecological interactions using
-    genome-scale metabolic modelling.
+Description: Provides tools for simulating and analysing ecological
+    interactions using genome-scale metabolic models. Supports pairwise
+    metabolic simulations, ecological relationship classification,
+    abundance-weighted community analysis and ecological relationship
+    ratios using constraint-based metabolic modelling.
 License: GPL-3
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
-RoxygenNote: 7.3.3
 Depends:
-  R (>= 4.0.0),
-  data.table (>= 1.13.4),
-  sybil (>= 2.1.5),
-  stringr (>= 1.4.0),
-  utils,
-  MicrobiomeGS2,
-  glpkAPI,
-  parallel,
-  doParallel,
-  foreach,
-  graphics
-Remotes: 
-  SysBioChalmers/sybil,
-  Waschina/MicrobiomeGS2
-Suggests: 
+    R (>= 4.0.0)
+Imports:
+    cobrar (>= 0.2.5),
+    utils,
+    tools,
+    parallel,
+    doParallel,
+    foreach,
+    graphics,
+    stats
+Remotes:
+    Waschina/cobrar
+Suggests:
     knitr,
-    rmarkdown,
-    cplexAPI
+    rmarkdown
+SystemRequirements: libSBML (>= 5.16), GLPK (>= 4.65)
 VignetteBuilder: knitr
+Config/roxygen2/version: 8.0.0

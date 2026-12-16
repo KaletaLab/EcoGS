@@ -1,180 +1,344 @@
 ---
-title: "**EcoGS Manual**"
-subtitle: "**Link**: www.github.com/KaletaLab/EcoGS"
-author: "Dr Georgios Marinos and Dr Samer Kadib Alban"
-date: "`r format(Sys.time(), '%A, %B %d, %Y')`"
-output: 
-  pdf_document:
-    latex_engine: pdflatex
-    toc: true
-    number_sections: true
+title: "EcoGS 2.0.0 Manual"
+subtitle: "https://github.com/KaletaLab/EcoGS"
+author: "Dr Samer Kadib Alban, Dr Georgios Marinos and Prof Christoph Kaleta"
+date: "`r Sys.Date()`"
+output:
   rmarkdown::html_vignette:
     toc: true
-header-includes:
-  - \usepackage{geometry}
-  - \geometry{margin=1in}
 vignette: >
-  %\VignetteIndexEntry{EcoGS Manual}
+  %\VignetteIndexEntry{EcoGS 2.0.0 Manual}
   %\VignetteEncoding{UTF-8}
   %\VignetteEngine{knitr::rmarkdown}
 ---
 
-```{r, include = FALSE}
-knitr::opts_chunk$set(
-  collapse = TRUE,
-  comment = "#>"
-)
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
 ```
 
 # Overview
-This manual describes a computational workflow for quantifying microbial
-metabolic interactions. The pipeline utilises the EcoGS package and
-gapseq-derived metabolic models to estimate community-level ecological
-relationships. 
 
-Please provide the authors with feedback or questions here:
+This manual describes a computational workflow for quantifying microbial
+metabolic interactions using EcoGS version 2.0.0 and genome-scale
+metabolic models.
+
+EcoGS predicts ecological relationships by comparing microbial growth
+rates when metabolic models are simulated individually and in pairwise
+communities.
+
+Version 2.0.0 uses the cobrar package for constraint-based metabolic
+modelling, replacing the previous sybil and MicrobiomeGS2 backend.
+
+Please provide feedback or questions here:
 
 * <https://github.com/KaletaLab/EcoGS/issues>
 
-Further enquires to <c.kaleta@iem.uni-kiel.de> and/or <s.kadibalban@iem.uni-kiel.de>
+Further enquiries to <c.kaleta@iem.uni-kiel.de> and/or
+<s.kadibalban@iem.uni-kiel.de>.
 
-To cite our pipeline, please use our *bioRxiv* article: 
+To cite our pipeline, please use our article:
 
-* <https://doi.org/10.1101/2025.09.23.678088>
+* <https://doi.org/10.1080/19490976.2026.2694811>
 
-# Example workflow 
+# Installation
 
-This manual describes a computational workflow within the SIHUMIx
-(Simplified Human Intestinal Microbiota) community and correlating
-these interactions with host physiological parameters, such as age. 
-Both abundance table and age values are randomly generated
-for illustration purposes.
+Installation instructions and software requirements are available in
+the EcoGS GitHub repository:
 
-## Data Input and Initialisation
+* <https://github.com/KaletaLab/EcoGS>
 
-The analysis begins by loading a **named list** of metabolic models.
+EcoGS 2.0.0 has been tested with R 4.5.3, cobrar 0.2.5,
+GLPK 5.0 and libSBML 5.21.1.
 
-```{r SIHUMIx_gapseq_EcoGS, message = FALSE, warning = FALSE}
-# Load EcoGS
+# Example workflow
+
+This manual demonstrates the EcoGS workflow using user-provided
+metabolic models and simulated microbial abundance and host age data.
+
+The code examples are intended to be executed interactively after
+providing the required metabolic models.
+
+## Data input and initialisation
+
+EcoGS requires a directory containing at least two genome-scale
+metabolic models in SBML (.xml) format.
+
+Models reconstructed using gapseq are supported. Appropriate
+environmental and nutritional constraints should be applied to
+the models before running EcoGS.
+
+```{r Input}
 library(EcoGS)
-# Load the pre-defined SIHUMIx metabolic models
-path <- system.file("extdata", "SIHUMIx_gapseq_EcoGS.RDS", package = "EcoGS")
-SIHUMIx_gapseq_EcoGS <- readRDS(path)
+
+path_to_models <- "/path/to/SBML_models"
+
+model_files <- list.files(path_to_models, pattern = "\\.xml$", full.names = TRUE)
+model_names <- tools::file_path_sans_ext(basename(model_files))
+
+model_names
 ```
 
-These models represent the eight species of the SIHUMIx community,
-reconstructed using the gapseq tool. The models are constrained on the same 
-northern German diet, as it described in the manuscript.
+Each model filename, excluding its .xml extension, identifies
+the corresponding microorganism.
 
-```{r SIHUMIx}
-# Verify the models and species names
-summary(SIHUMIx_gapseq_EcoGS)
-```
+The original SIHUMIx dataset distributed with earlier versions
+of EcoGS is retained as a legacy dataset. Its migration to the
+EcoGS 2.0.0 workflow is pending.
 
-## Generation of Experimental Data
+## Generation of experimental data
 
-To demonstrate the pipeline, we used synthetic, randomly generated,
-datasets representing microbial abundances and host age for 10 mice.
+For illustration, we generate synthetic microbial abundance and
+host age data for ten samples.
 
-* Abundance Matrix: A 8×10 data frame where rows represent the SIHUMIx
-species and columns represent individual samples. Values are normalised
-such that each column sums to 1 (relative abundance). A **data.frame** is needed 
-for further processing.
+The abundance table contains microorganisms as rows and samples
+as columns. Each column is normalised to sum to one.
 
-* Host Age: A vector of 10 random integers between 10 and 100 weeks,
-representing the adult lifespan of the mice.
-    
 ```{r Generation}
 set.seed(42)
 
-# Create a random abundance table for 8 species across 10 mice
-abundance <- as.data.frame(matrix(0,8,10))
-row.names(abundance) <- names(SIHUMIx_gapseq_EcoGS)
-names(abundance) <- paste0("mouse",1:10)
-for (i in 1:8) {
-  abundance[i,] <- sample(1:100, 10)
-}
+abundance <- matrix(sample(1:100, length(model_names) * 10, replace = TRUE), nrow = length(model_names), dimnames = list(model_names, paste0("Sample_", 1:10)))
 
-# Normalise each column by its sum to obtain relative abundance
-abundance <- as.data.frame(apply(abundance, 2, function(x) x / sum(x)))
+abundance <- as.data.frame(sweep(abundance, 2, colSums(abundance), "/"))
 
-# Generate random age data in weeks
-age <- sample(10:100,10)
+age <- setNames(sample(10:100, 10), colnames(abundance))
+
+head(abundance)
 ```
 
-## Quantifying Metabolic Interactions
+For real datasets, replace the simulated abundance table with
+experimentally obtained microbial abundance data.
 
-The core of the EcoGS pipeline involves predicting how species
-interact based on their metabolic requirements and outputs.
+The row names of the abundance table must correspond to the
+metabolic model identifiers.
 
-* Pairwise Interactions: *metabolic_interactions_with_MicrobiomeGS2*
-simulates growth for every possible pair of species to identify competitive,
-cooperative, or neutral interactions.
+## Step 1: Quantifying metabolic interactions
 
-* Ecological Matrix: *make_eco_mat* converts these growth simulations into
-a structured ecological matrix.
+The function metabolic_interactions_with_cobrar() simulates
+individual microbial growth and all unordered pairwise combinations.
 
-* Visualisation: *plot_relations* provides a qualitative
-overview of the interaction network.
+Individual models are simulated using flux balance analysis (FBA).
+Pairwise community models are constructed using cobrar, with
+flux coupling constraints and a parsimonious FBA heuristic.
 
-```{r Pipeline_1_3}
-# Step 1: Simulate pairwise metabolic interactions
-step1 <- metabolic_interactions_with_MicrobiomeGS2(list_of_models = SIHUMIx_gapseq_EcoGS,
-                                                   cores = 1,
-                                                   save_pair = T,
-                                                   solver = "glpkAPI")
+```{r Pipeline_1}
+step1 <- metabolic_interactions_with_cobrar(path_to_models = path_to_models, cores = 2, save_pair = FALSE)
 
-# Step 2: Construct the ecological matrix
-step2 <- make_eco_mat(growth_file = step1, solver = "glpkAPI")
-
-# Step 3: Visualise the predicted relations
-step3 <- plot_relations(eco_mat = step2$eco_mat)
+head(step1$single_growth)
+head(step1$growth_in_pairs)
 ```
 
-## Weighing Methods
+The output contains two data frames:
 
-The ecological matrix is adjusted for each sample based on the observed
-relative abundance of the species. Two weighing methods are employed:
+* single_growth: Individual growth rates and optimisation status.
+* growth_in_pairs: Pairwise growth rates, potential cross-feeding,
+  optimisation status and whether both microorganisms grow.
 
-* Min-method: Uses the minimum abundance of the interacting pair.
+The cores argument controls the number of parallel workers.
 
-* Multi-method: Uses the product of the abundances of the interacting pair.
+Setting save_pair = TRUE additionally saves pair-specific RDS files
+containing community models, reaction fluxes and potential
+cross-feeding information in the working directory.
 
-The interaction ratios (e.g., cooperation vs. competition) are on a log10 scale.
+The current cross-feeding implementation follows the ModelSEED
+exchange reaction naming convention used by gapseq.
 
-```{r Pipeline_4_5}
-# Weigh interactions
-step4_min <- relation_per_sample(OTU_table = abundance, eco_mat = step2$eco_mat,
-                                 weighing_method = "min")
-step4_multi <- relation_per_sample(OTU_table = abundance, eco_mat = step2$eco_mat,
-                                   weighing_method = "multi" )
+## Step 2: Ecological relationship classification
 
-# Calculate log10 interaction ratios
-step5_min <- relation_ratios(relations_table = step4_min$weighed_relations) 
-step5_multi <- relation_ratios(relations_table = step4_multi$weighed_relations)
+The function make_eco_list() compares individual and pairwise
+growth rates and classifies ecological relationships.
 
+```{r Pipeline_2}
+step2 <- make_eco_list(step1, alpha = 0.05, growth_threshold = 1e-6)
+
+head(step2)
+table(step2$Relation)
 ```
 
-## Statistical Correlation with Host Age
+The output is a data frame containing one row per unordered
+model pair, including growth rates, absolute and relative
+growth changes and the predicted ecological relationship.
 
-Finally, the weighted interaction ratios are correlated with
-the host's age using the non-parametric Spearman’s rank correlation test.
-This step is not part of the pipeline. However, it serves as a suggestion
-of downstream statistical analyses.
+The alpha parameter defines the minimum relative growth change
+considered ecologically relevant. The default value of 0.05
+corresponds to a 5% change.
+
+The growth_threshold parameter defines the minimum growth rate
+required for a microorganism to be considered growing.
+
+| Species 1 | Species 2 | Relation |
+|-----------|-----------|----------|
+| 0 | 0 | Neutralism |
+| 0 | +1 | Commensalism |
+| 0 | -1 | Amensalism |
+| +1 | +1 | Mutualism |
+| +1 | -1 | Antagonism |
+| -1 | -1 | Competition |
+
+Here, 0 indicates no ecologically relevant growth change,
++1 indicates increased growth and -1 indicates decreased growth.
+
+Two additional categories are considered:
+
+* Obligatory symbiosis: At least one microorganism cannot grow
+  independently, but both grow when simulated together.
+* Uncertain: An ecological relationship cannot be reliably
+  classified because of unsuccessful optimisation or insufficient
+  growth.
+
+## Step 3: Visualisation of ecological relationships
+
+The function plot_relations() visualises the frequency of
+predicted ecological relationships.
+
+```{r Pipeline_3}
+step3 <- plot_relations(step2)
+
+step3
+```
+
+The function generates a bar plot and returns the frequency
+of each observed ecological relationship category.
+
+## Step 4: Sample-level ecological relationships
+
+The function relation_per_sample() calculates ecological
+relationship frequencies and abundance-weighted interactions
+for each sample.
+
+Two abundance-weighting methods are available:
+
+* min: Uses the minimum abundance of the interacting pair.
+* multi: Uses the product of the abundances of the interacting pair.
+
+```{r Pipeline_4}
+step4_min <- relation_per_sample(OTU_table = abundance, Eco_list = step2, weighing_method = "min")
+
+step4_multi <- relation_per_sample(OTU_table = abundance, Eco_list = step2, weighing_method = "multi")
+```
+
+Each output contains two data frames:
+
+* relations_per_samp: Unweighted ecological relationship frequencies.
+* weighed_relations: Abundance-weighted ecological relationship
+  frequencies.
+
+```{r Sample_results}
+head(step4_min$relations_per_samp)
+
+head(step4_min$weighed_relations)
+
+head(step4_multi$weighed_relations)
+```
+
+Each unordered microbial pair is counted once per sample.
+
+Only pairs in which both microorganisms are present contribute
+to the sample-level results.
+
+Microorganisms without corresponding metabolic models are
+excluded with a warning. The remaining abundances are not
+renormalised.
+
+## Step 5: Ecological relationship ratios
+
+The function relation_ratios() calculates pairwise log10 ratios
+between ecological relationship categories.
+
+```{r Pipeline_5}
+step5_min <- relation_ratios(step4_min$weighed_relations, pseudocount = 1e-6)
+
+step5_multi <- relation_ratios(step4_multi$weighed_relations, pseudocount = 1e-6)
+
+head(step5_min)
+head(step5_multi)
+```
+
+Ratios can also be calculated using unweighted relationship
+frequencies.
+
+```{r Unweighted_ratios}
+step5_unweighted <- relation_ratios(step4_min$relations_per_samp)
+```
+
+For two ecological relationship categories A and B, the ratio
+is calculated as:
+
+$$
+R_{A/B} = \log_{10}\left(\frac{A + p}{B + p}\right)
+$$
+
+where p is an adjustable pseudocount, with a default value
+of 1e-6.
+
+The Uncertain category is excluded, resulting in 21 possible
+ratios between the remaining seven ecological categories.
+
+If both categories have zero frequency or weight, the
+corresponding ratio is returned as NA.
+
+# Downstream statistical analysis
+
+Ecological relationship ratios can be associated with host
+physiological parameters or other sample-level metadata.
+
+For illustration, we use Spearman's rank correlation to
+investigate associations between ecological relationship ratios
+and simulated host age.
 
 ```{r Statistics}
-# Test correlation between the three interaction ratios and host age
-for (i in 1:3) {
-  print(cor.test(x = step5_min[,i],y = age, method = "spearman"))
+for (ratio in colnames(step5_min)) {
+  x <- step5_min[[ratio]]
+  y <- age[rownames(step5_min)]
+  valid <- is.finite(x) & is.finite(y)
+
+  if (sum(valid) >= 3 && length(unique(x[valid])) > 1 && length(unique(y[valid])) > 1) {
+    print(ratio)
+    print(cor.test(x[valid], y[valid], method = "spearman", exact = FALSE))
+  }
 }
 ```
+
+This statistical analysis is not part of the EcoGS package.
+It serves as an example of downstream analysis.
+
+For exploratory analyses involving multiple statistical tests,
+appropriate multiple-testing correction should be applied.
+
+# Interpretation and limitations
+
+EcoGS predicts ecological relationships based on metabolic
+model simulations rather than direct experimental observations.
+
+Predictions depend on metabolic model quality, environmental
+constraints and the optimisation procedure.
+
+Pairwise community optimisation may admit alternative optimal
+solutions, potentially affecting the allocation of growth
+between microorganisms.
+
+The abundance-weighting procedure incorporates experimental
+abundances after metabolic simulations rather than imposing
+abundances as constraints during community optimisation.
+
+Numerical equivalence between the previous EcoGS backend and
+the cobrar-based implementation has not been established.
 
 # References
 
-* Becker *et al.*, Human intestinal microbiota: characterization
-of a simplified and stable gnotobiotic rat model, Gut Microbes.
-2011 Jan-Feb;2(1):25-33. doi: 10.4161/gmic.2.1.14651.
+* Marinos et al., Genome-scale metabolic models predict diet-
+  and lifestyle-driven shifts of ecological interactions in
+  the gut microbiome. Gut Microbes. 2026.
+  doi: 10.1080/19490976.2026.2694811.
 
-* Zimmermann *et al.*, gapseq: informed prediction of bacterial metabolic
-pathways and reconstruction of accurate metabolic models, Genome Biol.
-2021 Mar 10;22(1):81. doi: 10.1186/s13059-021-02295-1. 
+* Zimmermann et al., gapseq: informed prediction of bacterial
+  metabolic pathways and reconstruction of accurate metabolic
+  models. Genome Biol. 2021;22:81.
+  doi: 10.1186/s13059-021-02295-1.
+
+* Waschina S., cobrar.
+  <https://github.com/Waschina/cobrar>
+
+* Becker et al., Human intestinal microbiota: characterization
+  of a simplified and stable gnotobiotic rat model.
+  Gut Microbes. 2011;2(1):25-33.
+  doi: 10.4161/gmic.2.1.14651.

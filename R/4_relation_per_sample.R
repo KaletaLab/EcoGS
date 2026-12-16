@@ -1,64 +1,92 @@
 #' Frequency prediction of ecological relationships
 #'
-#' The prediction of the frequency of ecological relationship between pairs of co-grown bacteria in each sample (community)
-#' as exported by the function make_eco_mat and a user imported OTU table
+#' Calculates the frequency and abundance-weighted frequency of ecological
+#' relationships between model pairs present in each sample.
 #'
-#' @param OTU_table A matrix of the abundances of each species in each sample (columns are samples and rows are bacterial species)
-#' @param eco_mat A list, as exported by the function make_eco_mat and which contains: matrix of all_models X all_models with each cell represents the ecological relation between the two strains
-#' @param weighing_method Either "min" for using lower abundance of the interacting bacteria for weighing (default), or "multi" for using the multiplication of the two abundances
-#' 
-#' @return
-#' (a list object in the R environment)
+#' @param OTU_table A matrix or data frame containing organism abundances,
+#'   with organisms in rows and samples in columns. Row names must
+#'   correspond to model names in Eco_list.
+#' @param Eco_list A data frame returned by make_eco_list().
+#' @param weighing_method Either "min" for using the minimum abundance
+#'   of the two interacting organisms (default), or "multi" for using
+#'   the product of their abundances.
 #'
-#' a. matrix of the relative frequency for each ecological relation in each sample
+#' @details
+#' Organisms with positive abundance are considered present in a sample.
+#' Each model pair is counted once.
 #'
-#' b. matrix of the relative frequency for each ecological relation in each sample weighted by the abundances from the OTU table
+#' OTUs not represented in Eco_list are excluded with a warning.
+#' Abundances of the remaining organisms are not renormalised.
+#'
+#' All seven ecological relationship categories and Uncertain are retained
+#' in the output, including categories with zero frequency.
+#'
+#' Samples containing fewer than two represented organisms have zero
+#' frequencies across all categories.
+#'
+#' @return A named list containing:
+#' \describe{
+#'   \item{relations_per_samp}{A data frame containing the number of model
+#'   pairs in each ecological relationship category per sample.}
+#'   \item{weighed_relations}{A data frame containing the sum of abundance
+#'   weights for each ecological relationship category per sample.}
+#' }
 #'
 #' @export
-#'
-relation_per_sample <- function(OTU_table, eco_mat, weighing_method = "min"){
-  relations <- unique(unlist(eco_mat))
-  relations <- relations[relations != "Alone"]
-  relations_per_samp <- as.data.frame(matrix(0, ncol(OTU_table), length(relations)))
-  names(relations_per_samp) <- relations
-  rownames(relations_per_samp) <- names(OTU_table)
+
+relation_per_sample <- function(OTU_table, Eco_list, weighing_method = "min") {
+
+  if(!weighing_method %in% c("min", "multi")) stop("weighing_method must be either 'min' or 'multi'.")
+
+  # Exclude OTUs without metabolic models
+  model_names <- unique(c(Eco_list$Model_1, Eco_list$Model_2))
+  excluded <- setdiff(rownames(OTU_table), model_names)
+
+  if(length(excluded) > 0) {
+    warning(length(excluded), " OTUs not represented in Eco_list were excluded.")
+  }
+
+  OTU_table <- OTU_table[rownames(OTU_table) %in% model_names, , drop = FALSE]
+
+  # Define ecological relationship categories
+  relations <- c("Neutralism", "Commensalism", "Amensalism", "Mutualism", "Competition", "Antagonism", "Obligatory symbiosis", "Uncertain")
+
+  # Initialise output data frames
+  relations_per_samp <- as.data.frame(matrix(0, nrow = ncol(OTU_table), ncol = length(relations), dimnames = list(colnames(OTU_table), relations)))
   weighed_relations <- relations_per_samp
-  i <- 0
-  id <- names(OTU_table)[1]
-  for (id in names(OTU_table)) {
-    i <- i + 1
-    print(paste0("Sample Number: ", i))
-    bac_ind <- OTU_table[,id] > 0
-    if (sum(bac_ind) < 2) {
-      next
+
+  # Match model pairs to OTU table rows
+  idx1 <- match(Eco_list$Model_1, rownames(OTU_table))
+  idx2 <- match(Eco_list$Model_2, rownames(OTU_table))
+
+  # Calculate ecological relationships per sample
+  for(i in seq_len(ncol(OTU_table))) {
+
+    abund <- OTU_table[, i]
+
+    abund1 <- abund[idx1]
+    abund2 <- abund[idx2]
+
+    present <- which(abund1 > 0 & abund2 > 0)
+
+    if(length(present) == 0) next
+
+    samp_relations <- Eco_list$Relation[present]
+
+    # Calculate pair weights
+    if(weighing_method == "min") {
+      weights <- pmin(abund1[present], abund2[present])
+    } else {
+      weights <- abund1[present] * abund2[present]
     }
-    bac_in_samp <- rownames(OTU_table)[bac_ind]
-    samp_abund <- data.frame(species = bac_in_samp, abund = OTU_table[bac_in_samp,id])
-    samp_abund <- samp_abund[order(samp_abund$abund),]
-    rownames(samp_abund) <- samp_abund$species
-    samp_eco_mat <- eco_mat[bac_in_samp, bac_in_samp]
-    samp_abund_mat <- samp_eco_mat
-    samp_abund_mat[] <- 0
-    sp <- rownames(samp_abund)[1]
-    while (length(bac_in_samp) > 0) {
-      sp1 <- bac_in_samp[1]
-      bac_in_samp <- bac_in_samp[-1]
-      for (sp2 in bac_in_samp) {
-        if (weighing_method == "min") {
-          samp_abund_mat[sp1,sp2] <- min(samp_abund[sp1, "abund"], samp_abund[sp2, "abund"])
-        }
-        else if (weighing_method == "multi") {
-          samp_abund_mat[sp1,sp2] <- samp_abund[sp1, "abund"]*samp_abund[sp2, "abund"]
-        }
-      }
-    }
-    for (relat in relations) {
-      ind <- samp_eco_mat == relat
-      relations_per_samp[id, relat] = sum(ind)/2
-      weighed_relations[id, relat] <- sum(samp_abund_mat[ind])/2
+
+    # Count and weigh ecological relationships
+    for(relat in relations) {
+      ind <- samp_relations == relat
+      relations_per_samp[i, relat] <- sum(ind)
+      weighed_relations[i, relat] <- sum(weights[ind])
     }
   }
-  out_mats <- list(relations_per_samp, weighed_relations)
-  names(out_mats) <- c("relations_per_samp", "weighed_relations")
-  return(out_mats)
+
+  return(list(relations_per_samp = relations_per_samp, weighed_relations = weighed_relations))
 }

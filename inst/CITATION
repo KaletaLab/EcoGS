@@ -1,6 +1,6 @@
 bibentry(
   bibtype = "Article",
-  header = "To cite EcoGS in publications, please use",
+  header = "To cite EcoGS in publications, please use:",
   author = c(
     person("Georgios", "Marinos"),
     person("Karlis Arturs", "Moors"),
@@ -16,8 +16,10 @@ bibentry(
     person("A. Samer", "Kadibalban")
   ),
   title = "Genome-scale metabolic models predict diet- and lifestyle-driven shifts of ecological interactions in the gut microbiome",
-  journal = "bioRxiv",
-  year = "2025",
-  doi = "10.1101/2025.09.23.678088",
-  url = "https://github.com/KaletaLab/EcoGS",
+  journal = "Gut Microbes",
+  year = "2026",
+  volume = "18",
+  number = "1",
+  pages = "2694811",
+  doi = "10.1080/19490976.2026.2694811"
 )

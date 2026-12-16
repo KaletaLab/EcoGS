@@ -2,16 +2,39 @@
 % Please edit documentation in R/5_relation_ratios.R
 \name{relation_ratios}
 \alias{relation_ratios}
-\title{Transformation for the ecological relationships into log10 of the pairwise ratios}
+\title{Calculate pairwise ratios of ecological relationships}
 \usage{
-relation_ratios(relations_table)
+relation_ratios(relations_table, pseudocount = 1e-06)
 }
 \arguments{
-\item{relations_table}{The ecological relation frequencies per sample, exported by the function "relation_per_sample"}
+\item{relations_table}{A data frame of ecological relationship frequencies
+per sample, obtained from either output table of
+\code{\link{relation_per_sample}}.}
+
+\item{pseudocount}{A positive numeric value added to both frequencies
+before calculating their ratio. Defaults to 1e-6.}
 }
 \value{
-A data frame of the log10 transformed ecological relations ratios
+A data frame of log10-transformed pairwise ecological relationship
+ratios, with samples as rows and relationship ratios as columns.
+For the seven ecological categories, 21 ratios are generated.
 }
 \description{
-Transformation for the ecological relationships into log10 of the pairwise ratios
+Calculates log10-transformed pairwise ratios of ecological relationship
+frequencies across samples using a configurable pseudocount.
+Both unweighted and abundance-weighted frequencies are supported.
+}
+\details{
+The Uncertain category is excluded from the calculations.
+All remaining ecological categories, including obligatory symbiosis,
+are used to generate pairwise ratios.
+
+Ratios are calculated as log10((a + pseudocount) / (b + pseudocount)).
+When both frequencies are zero, the ratio is returned as NA.
+Missing, negative or non-finite frequencies also result in NA.
+
+A small pseudocount minimises distortion of positive frequencies.
+However, ratios involving a zero frequency are sensitive to the
+chosen pseudocount and should not be interpreted as measured fold changes.
+Users can adjust the pseudocount according to the frequency scale.
 }

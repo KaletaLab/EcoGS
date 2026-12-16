@@ -4,23 +4,42 @@
 \alias{relation_per_sample}
 \title{Frequency prediction of ecological relationships}
 \usage{
-relation_per_sample(OTU_table, eco_mat, weighing_method = "min")
+relation_per_sample(OTU_table, Eco_list, weighing_method = "min")
 }
 \arguments{
-\item{OTU_table}{A matrix of the abundances of each species in each sample (columns are samples and rows are bacterial species)}
+\item{OTU_table}{A matrix or data frame containing organism abundances,
+with organisms in rows and samples in columns. Row names must
+correspond to model names in Eco_list.}
 
-\item{eco_mat}{A list, as exported by the function make_eco_mat and which contains: matrix of all_models X all_models with each cell represents the ecological relation between the two strains}
+\item{Eco_list}{A data frame returned by make_eco_list().}
 
-\item{weighing_method}{Either "min" for using lower abundance of the interacting bacteria for weighing (default), or "multi" for using the multiplication of the two abundances}
+\item{weighing_method}{Either "min" for using the minimum abundance
+of the two interacting organisms (default), or "multi" for using
+the product of their abundances.}
 }
 \value{
-(a list object in the R environment)
-
-a. matrix of the relative frequency for each ecological relation in each sample
-
-b. matrix of the relative frequency for each ecological relation in each sample weighted by the abundances from the OTU table
+A named list containing:
+\describe{
+\item{relations_per_samp}{A data frame containing the number of model
+pairs in each ecological relationship category per sample.}
+\item{weighed_relations}{A data frame containing the sum of abundance
+weights for each ecological relationship category per sample.}
+}
 }
 \description{
-The prediction of the frequency of ecological relationship between pairs of co-grown bacteria in each sample (community)
-as exported by the function make_eco_mat and a user imported OTU table
+Calculates the frequency and abundance-weighted frequency of ecological
+relationships between model pairs present in each sample.
+}
+\details{
+Organisms with positive abundance are considered present in a sample.
+Each model pair is counted once.
+
+OTUs not represented in Eco_list are excluded with a warning.
+Abundances of the remaining organisms are not renormalised.
+
+All seven ecological relationship categories and Uncertain are retained
+in the output, including categories with zero frequency.
+
+Samples containing fewer than two represented organisms have zero
+frequencies across all categories.
 }
